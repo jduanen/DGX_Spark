@@ -7,3 +7,5 @@ Ollama (local) Model Server: a container that runs Ollama and encapsulates the d
   - ollamaUpdate.sh: script to update the Ollama container
   - ollamaVersion.sh: script to print the version of the currently running Ollama instance
 * all of these scripts except 'ollamaUpdate.sh' can be run remotely
+
+N.B. I'm running Ollama in a container for the HA Voice Assistants (see ../HAVA)
