@@ -51,7 +51,10 @@ My NVIDIA Sync launcher currently has:
 My Home Assistant Server uses the DGX Spark to run STT and TTS models, as well
 Ollama-based multi-modal and text-only conversation agents.
 
-I'm also running Portainer and monitoring/updating containers from my HA Desktop GUI.
+I'm also running a Portainer agent on the DGX Spark for monitoring/updating
+the local containers from my HA Desktop GUI.
+
+Scripts for managing the local portainer agent are in '~/Code/linuxTools/scripts/'.
 
 ### Home Assistant Voice Assistant STT and TTS Services *(services/HAVA/)*
 
@@ -133,32 +136,39 @@ an OpenAI-compatible API on port 8000. Model configuration lives in `services/DG
 
 HuggingFace model weights are cached in `/home/jdn/Data/vLLMModels/`.
 
-#### vLLM Recipes for DGX Spark
+#### vLLM Recipes for Models of In DGX Spark
 
 Goto https://recipes.vllm.ai/browse?panel=open&hw=dgx_spark_gb10 to find all of the
 vLLM Recipes that have been verified to run on the DGX Spark.
 
-* Models of Interest
-  - Qwen4-35B-A3B
-    * Qwen4 multimodal MoE (35B with 3B active, plus 20B N-gram embeddings and 2B MTP) with a native NVFP4 KV cache, built-in MTP and a 1M-token context window
-    * https://huggingface.co/Qwen/Qwen4-35B-A3B
-    * 
-  - NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
-    * NVIDIA Nemotron 3.5 Lightning hybrid Mamba-MoE (30B total / 3B active) with NVFP4 and BF16 checkpoints, 1M context, and MTP / DSpark / DFlash speculative decoding
-    * https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4
-    * 
-  - MiniMax-H3
-    * Open-weight general-purpose multimodal generation model — jointly generates 24 FPS video with native stereo audio from text, image, video, and audio references, served via vLLM-Omni
-    * https://huggingface.co/MiniMaxAI/MiniMax-H3
-    * 
-  - diffusiongemma-26B-A4B-it
-    * Google's DiffusionGemma — a block-diffusion language model built on Gemma 4's MoE backbone (26B total / 4B active). Generates tokens via iterative denoising over a fixed-length canvas rather than left-to-right autoregressive decoding, enabling ...
-    * https://huggingface.co/google/diffusiongemma-26B-A4B-it
-    * 
-  - gemma-4-26B-A4B-it
-    * Google's Gemma 4 MoE multimodal model (26B total / 4B active) with 128 fine-grained experts, top-8 routing, thinking mode, and tool-use protocol.
-    * https://huggingface.co/Google/gemma-4-26B-A4B-it
-    * 
+* Qwen4-35B-A3B
+  - Qwen4 multimodal MoE (35B with 3B active, plus 20B N-gram embeddings and 2B MTP) with a native NVFP4 KV cache, built-in MTP and a 1M-token context window
+  - https://huggingface.co/Qwen/Qwen4-35B-A3B
+  - 
+* NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
+  - NVIDIA Nemotron 3.5 Lightning hybrid Mamba-MoE (30B total / 3B active) with NVFP4 and BF16 checkpoints, 1M context, and MTP / DSpark / DFlash speculative decoding
+  - https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4
+  - 
+* MiniMax-H3
+  - Open-weight general-purpose multimodal generation model — jointly generates 24 FPS video with native stereo audio from text, image, video, and audio references, served via vLLM-Omni
+  - https://huggingface.co/MiniMaxAI/MiniMax-H3
+  -  
+* diffusiongemma-26B-A4B-it
+  - Google's DiffusionGemma — a block-diffusion language model built on Gemma 4's MoE backbone (26B total / 4B active). Generates tokens via iterative denoising over a fixed-length canvas rather than left-to-right autoregressive decoding, enabling ...
+  - https://huggingface.co/google/diffusiongemma-26B-A4B-it
+  - 
+* gemma-4-26B-A4B-it
+  - Google's Gemma 4 MoE multimodal model (26B total / 4B active) with 128 fine-grained experts, top-8 routing, thinking mode, and tool-use protocol.
+  - https://huggingface.co/Google/gemma-4-26B-A4B-it
+  - 
+
+**FIXME** Change the old version that uses .env in DGX_Services once I figure out what will run persistently
+
+**vLLM (HuggingFace/FP8 — port 8000):** Set `VLLM_MODEL` in `services/DGX_Services/.env`.
+
+|  Model (HF ID)  |  Source  |  Features  |  My Use Cases  |
+|-----------------|----------|------------|----------------|
+| nvidia/Llama-3.1-8B-Instruct-FP8 | NVIDIA | FP8-quantized, fast | default vLLM model |
 
 ### Ollama Service
 
@@ -167,32 +177,22 @@ All new models should prefer HuggingFace format and be served through vLLM.
 
 The Ollama container stores its data (including downloaded models) in the volume 'ollama', and the Open-WebUI container stores its persistant data in the 'open-webui' volume.
 
-### Open WebUI Service
-
-????
-
-From the Open-WebUI browser page, you can select models to download from the Ollama website.
-I'm currently experimenting with various models. Below are the models I currently have loaded and their features and my use cases for them.
-
-I set 'WEBUI_AUTH = "false"' because my system is not shared.
-I am running Open-WebUI without any auth because it's on my private network, and I run it on port 12000 so that it can be run via the NVIDIA Sync app. Ollama listens on port 11434 so that both Open-WebUI and Home Assistant can access it.
-
-#### Open-WebUI Scripts
-
-* ${HOME}/Code/DGX_Spark/services/Open-WebUI/
-  - openWebUiUpdate.sh: update the Open-WebUI container on the DGX Spark
-
-
-
-## Models by Backend
-
-**vLLM (HuggingFace/FP8 — port 8000):** Set `VLLM_MODEL` in `services/DGX_Services/.env`.
-
-|  Model (HF ID)  |  Source  |  Features  |  My Use Cases  |
-|-----------------|----------|------------|----------------|
-| nvidia/Llama-3.1-8B-Instruct-FP8 | NVIDIA | FP8-quantized, fast | default vLLM model |
-
 **Ollama (GGUF — port 11434):** Use `ollama pull <name>` as before.
+
+#### Ollama Scripts
+
+* ${HOME}/bin/
+  - ollamaList.sh: list models available for download from the Ollama website
+    * --> TODO move these to DGX_Spark
+  - ollamaModels.sh: list the models currently loaded in the local Ollama container
+  - ollamaPull.sh: pull a model from the Ollama website into the local Ollama container
+* ${HOME}/Code/DGX_Spark/services/Ollama/
+  - ollamaModels.sh: list the models currently loaded in the Ollama container on the DGX Spark
+  - ollamaPrompt.sh: issues a prompt to the desired LLM model running on the DGX Spark
+  - ollamaUpdate.sh: update the Ollama container on the DGX Spark
+  - ollamaVersion.sh: print the version of the current Ollama instance running on the DGX Spark
+
+#### Ollama Models of Interest
 
 |  Model Name:Size  |  Source  |  Features  |  My Use Cases  |
 |-------------------|----------|------------|----------------|
@@ -211,15 +211,17 @@ I am running Open-WebUI without any auth because it's on my private network, and
 | qwen3-vl:32b | Qwen | vision-language | streaming VLM |
 | starcoder2:15b | BigCode | coding | coding assistant |
 
-## Ollama Scripts
+### Open WebUI Service
 
-* ${HOME}/bin/
-  - ollamaList.sh: list models available for download from the Ollama website
-    * --> TODO move these to DGX_Spark
-  - ollamaModels.sh: list the models currently loaded in the local Ollama container
-  - ollamaPull.sh: pull a model from the Ollama website into the local Ollama container
-* ${HOME}/Code/DGX_Spark/services/Ollama/
-  - ollamaModels.sh: list the models currently loaded in the Ollama container on the DGX Spark
-  - ollamaPrompt.sh: issues a prompt to the desired LLM model running on the DGX Spark
-  - ollamaUpdate.sh: update the Ollama container on the DGX Spark
-  - ollamaVersion.sh: print the version of the current Ollama instance running on the DGX Spark
+????
+
+From the Open-WebUI browser page, you can select models to download from the Ollama website.
+I'm currently experimenting with various models. Below are the models I currently have loaded and their features and my use cases for them.
+
+I set 'WEBUI_AUTH = "false"' because my system is not shared.
+I am running Open-WebUI without any auth because it's on my private network, and I run it on port 12000 so that it can be run via the NVIDIA Sync app. Ollama listens on port 11434 so that both Open-WebUI and Home Assistant can access it.
+
+#### Open-WebUI Scripts
+
+* ${HOME}/Code/DGX_Spark/services/Open-WebUI/
+  - openWebUiUpdate.sh: update the Open-WebUI container on the DGX Spark
