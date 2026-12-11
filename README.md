@@ -20,6 +20,7 @@ Currently, the best models for DGX Spark inference execution (for given use case
 * image understanding as well as text
   - `Nemotron 3.5 Super Vl` (nemotron-3-super)
 * coding
+  - `Qwen4-35B-A3B`
   - `qwen3-coder-next:q4_K_M`
 * for dedicated coding box
   - `Qwen3-Coder-Next-FP8` with Spark-tuned vLLM container
@@ -39,20 +40,38 @@ My NVIDIA Sync launcher currently has:
   - OpenClaw
 
 **TBD**
-* add STT/TTS models to DGX Services
-* add a Vision-Language model to describe what cameras' are seeing
-* get Claude Code running on my backend
+* add a speech/image/video generative model
+* get Claude Code running on my backend -- choose best coding model to use
 * Explore adding Hermes
 * see what else it makes sense to add to NVIDIA Sync launcher
 
 
-## Home Assistant Voice Assistant STT and TTS Services *(services/HAVA/)*
+## Home Assistant Interactions
+
+My Home Assistant Server uses the DGX Spark to run STT and TTS models, as well
+Ollama-based multi-modal and text-only conversation agents.
+
+I'm also running Portainer and monitoring/updating containers from my HA Desktop GUI.
+
+### Home Assistant Voice Assistant STT and TTS Services *(services/HAVA/)*
 
 I'm running the Piper and Whisper containers on my DGX Spark to provide STT and TTS services to my Home Assistant's Voice Assistant feature.
 
 The default Whisper model is `large-v3-turbo`, which has significantly higher accuracy than the previous (`medium-int8`) default while still being fast on a GPU.
 
-#### Startup Both Services
+#### Home Assistant Configuration
+
+The STT/TTS services use the Wyoming protocol and are configured in HA as Wyoming integrations on ports 10300 (Whisper) and 10200 (Piper).
+
+For the **conversation agent** (LLM), HA must use the **OpenAI Conversation** integration
+pointing at vLLM rather than the Ollama integration:
+- Endpoint: `http://spark-8d0d.lan:8000/v1`
+- API key: `vllm` (any value works)
+- Model: the `VLLM_SERVED_NAME` alias set in `services/DGX_Services/.env`
+
+#### HA STT/TTS Service Tools
+
+* Startup Both Services
 
 ```bash
 # Use default values (large-v3-turbo + en_US-lessac-medium)
@@ -64,13 +83,13 @@ VOICE_NAME=de_DE-jonas \
 docker compose up -d
 ```
 
-#### Stop Both Services
+* Stop Both Services
 
 ```bash
 docker compose down
 ```
 
-#### Update Both Containers
+* Update Both Containers
 
 ```bash
 docker compose down
@@ -78,16 +97,6 @@ docker pull rhasspy/wyoming-piper:latest
 docker pull rhasspy/wyoming-whisper:latest
 docker compose up -d
 ```
-
-### Home Assistant Configuration
-
-The STT/TTS services use the Wyoming protocol and are configured in HA as Wyoming integrations on ports 10300 (Whisper) and 10200 (Piper).
-
-For the **conversation agent** (LLM), HA must use the **OpenAI Conversation** integration
-pointing at vLLM rather than the Ollama integration:
-- Endpoint: `http://spark-8d0d.lan:8000/v1`
-- API key: `vllm` (any value works)
-- Model: the `VLLM_SERVED_NAME` alias set in `services/DGX_Services/.env`
 
 
 ## DGX Services *(services/DGX_Services)*
@@ -112,8 +121,8 @@ Currently, the STT/TTS containers are run by a separate service, called HAVA. I 
 
 ### vLLM Service
 
-vLLM is the primary LLM server, serving HuggingFace and FP8-quantized models with an
-OpenAI-compatible API on port 8000. Model configuration lives in `services/DGX_Services/.env`:
+vLLM is the primary LLM server, serving HuggingFace (and FP8-quantized) models with
+an OpenAI-compatible API on port 8000. Model configuration lives in `services/DGX_Services/.env`:
 
 ```bash
 # To swap models:
@@ -123,6 +132,33 @@ OpenAI-compatible API on port 8000. Model configuration lives in `services/DGX_S
 ```
 
 HuggingFace model weights are cached in `/home/jdn/Data/vLLMModels/`.
+
+#### vLLM Recipes for DGX Spark
+
+Goto https://recipes.vllm.ai/browse?panel=open&hw=dgx_spark_gb10 to find all of the
+vLLM Recipes that have been verified to run on the DGX Spark.
+
+* Models of Interest
+  - Qwen4-35B-A3B
+    * Qwen4 multimodal MoE (35B with 3B active, plus 20B N-gram embeddings and 2B MTP) with a native NVFP4 KV cache, built-in MTP and a 1M-token context window
+    * https://huggingface.co/Qwen/Qwen4-35B-A3B
+    * 
+  - NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
+    * NVIDIA Nemotron 3.5 Lightning hybrid Mamba-MoE (30B total / 3B active) with NVFP4 and BF16 checkpoints, 1M context, and MTP / DSpark / DFlash speculative decoding
+    * https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-NVFP4
+    * 
+  - MiniMax-H3
+    * Open-weight general-purpose multimodal generation model — jointly generates 24 FPS video with native stereo audio from text, image, video, and audio references, served via vLLM-Omni
+    * https://huggingface.co/MiniMaxAI/MiniMax-H3
+    * 
+  - diffusiongemma-26B-A4B-it
+    * Google's DiffusionGemma — a block-diffusion language model built on Gemma 4's MoE backbone (26B total / 4B active). Generates tokens via iterative denoising over a fixed-length canvas rather than left-to-right autoregressive decoding, enabling ...
+    * https://huggingface.co/google/diffusiongemma-26B-A4B-it
+    * 
+  - gemma-4-26B-A4B-it
+    * Google's Gemma 4 MoE multimodal model (26B total / 4B active) with 128 fine-grained experts, top-8 routing, thinking mode, and tool-use protocol.
+    * https://huggingface.co/Google/gemma-4-26B-A4B-it
+    * 
 
 ### Ollama Service
 
